@@ -1,10 +1,10 @@
-import { query, siteOrigin, shopShell, esc, jsonForScript, clip } from './_shared.js';
+import { query, siteOrigin, shopShell, esc, jsonForScript, clip, safeUrl } from './_shared.js';
 
 // One crawlable page per product: its own title, description, share image and structured data.
 // The normal shop app still loads on top of it, so shoppers see the usual page.
 export default async function handler(req, res) {
   const origin = siteOrigin(req);
-  const slug = String(req.query.slug || '').trim();
+  const slug = String(req.query.slug || '').trim().slice(0, 200);
   let product = null;
   let variantPrices = [];
 
@@ -12,6 +12,7 @@ export default async function handler(req, res) {
     if (slug) {
       const rows = await query(`products?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=id,name,slug,description,price,compare_at_price,image_url,inventory&limit=1`);
       product = rows[0] || null;
+      if (product) product.image_url = safeUrl(product.image_url);
       if (product) {
         const variants = await query(`product_variants?product_id=eq.${encodeURIComponent(product.id)}&select=price_override&price_override=not.is.null`).catch(() => []);
         variantPrices = variants.map((v) => Number(v.price_override)).filter((n) => Number.isFinite(n) && n > 0);
@@ -38,7 +39,7 @@ export default async function handler(req, res) {
   if (!product) {
     status = 404;
     head = `<title>Product not found | Rabbent</title><meta name="robots" content="noindex" />`;
-    body = `<main><h1>Product not found</h1><p>This product is no longer available. <a href="/">See everything in the shop</a>.</p></main>`;
+    body = `<main class="boot"><h1>Product not found</h1><p>This product is no longer available. <a href="/">See everything in the shop</a>.</p></main>`;
   } else {
     const price = Number(product.price);
     const prices = [price, ...variantPrices];
@@ -77,7 +78,7 @@ export default async function handler(req, res) {
       product.image_url ? `<meta name="twitter:image" content="${esc(product.image_url)}" />` : '',
       `<script type="application/ld+json">${jsonForScript(ld)}</script>`,
     ].filter(Boolean).join('\n    ');
-    body = `<main><h1>${esc(product.name)}</h1>${product.image_url ? `<img src="${esc(product.image_url)}" alt="${esc(product.name)}" width="480" />` : ''}<p>Rs. ${esc(low.toLocaleString('en-PK'))}${low !== high ? ` to Rs. ${esc(high.toLocaleString('en-PK'))}` : ''}</p><p>${esc(clip(product.description, 500))}</p><p><a href="/">Back to the Rabbent shop</a></p></main>`;
+    body = `<main class="boot"><h1>${esc(product.name)}</h1>${product.image_url ? `<img src="${esc(product.image_url)}" alt="${esc(product.name)}" width="480" />` : ''}<p>Rs. ${esc(low.toLocaleString('en-PK'))}${low !== high ? ` to Rs. ${esc(high.toLocaleString('en-PK'))}` : ''}</p><p>${esc(clip(product.description, 500))}</p><p><a href="/">Back to the Rabbent shop</a></p></main>`;
   }
 
   // Replace the home page's own title, description, canonical and share tags with this product's.

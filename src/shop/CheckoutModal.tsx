@@ -82,7 +82,7 @@ export default function CheckoutModal({cart,onClose,onPlaced,customerSession,cus
     <div className="sf-form-grid">
       <label>Full name<input name="name" required placeholder="Your name" defaultValue={customerName} /></label>
       <label>Email address<input type="email" name="email" required placeholder="you@example.com" defaultValue={customerSession?.user?.email || ''} /></label>
-      <label>Phone number<input name="phone" required placeholder="+92 300 0000000" /></label>
+      <label>Phone number<input name="phone" type="tel" inputMode="tel" required minLength={10} maxLength={20} placeholder="0300 1234567" /></label>
       <label>Postal code<input name="postal" required placeholder="54000" /></label>
       <label className="sf-wide">Delivery address<input key={mapAddress} name="address" required placeholder="House number, street, area" defaultValue={mapAddress} /></label>
       <label>City<input name="city" required list="rabbent-cities" autoComplete="off" placeholder="Start typing your city" value={city} onChange={(e)=>setCity(e.target.value)} /><datalist id="rabbent-cities">{cities.map((c)=><option key={c} value={c}/>)}</datalist></label>

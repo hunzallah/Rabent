@@ -1,5 +1,6 @@
 import { Component, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { inject } from '@vercel/analytics';
 import App from './App.tsx';
 import '@fontsource-variable/archivo/wdth.css';
 import './index.css';
@@ -16,3 +17,6 @@ class Boundary extends Component<{ children: ReactNode }, { err: Error | null }>
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><Boundary><App /></Boundary></StrictMode>);
+
+// Visitor counts and where they came from. Switch it on in Vercel, Analytics tab. Harmless until then.
+inject();

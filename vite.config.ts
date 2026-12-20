@@ -25,9 +25,24 @@ function siteTags(): Plugin {
   };
 }
 
+// Starts downloading the main font right away, so the headline does not change shape after the page appears.
+function preloadFont(): Plugin {
+  return {
+    name: 'rabbent-preload-font',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const file = Object.keys(ctx.bundle ?? {}).find((f) => /archivo-latin-wdth-normal.*\.woff2$/.test(f));
+        if (!file) return html;
+        return html.replace('</head>', `    <link rel="preload" href="/${file}" as="font" type="font/woff2" crossorigin />\n  </head>`);
+      },
+    },
+  };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), siteTags()],
+  plugins: [react(), siteTags(), preloadFont()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

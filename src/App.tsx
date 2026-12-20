@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Heart, LayoutDashboard, Menu, MessageCircle, Search, ShoppingBag, User, X } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, supabaseConfigured } from '@/lib/supabase';
 import { whatsappReady, whatsappLink, WHATSAPP_NUMBER, formatPhone, HERO_TITLE, HERO_TEXT, easypaisaReady } from '@/lib/config';
-import AdminDashboard from '@/AdminDashboard';
-import AdminLogin from '@/AdminLogin';
-import CustomerAuth from '@/CustomerAuth';
-import CustomerOrders from '@/CustomerOrders';
+const AdminDashboard = lazy(() => import('@/AdminDashboard'));
+const AdminLogin = lazy(() => import('@/AdminLogin'));
+const CustomerAuth = lazy(() => import('@/CustomerAuth'));
+const CustomerOrders = lazy(() => import('@/CustomerOrders'));
 import ProductCard from '@/shop/ProductCard';
 import ProductModal from '@/shop/ProductModal';
 import CartDrawer from '@/shop/CartDrawer';
-import CheckoutModal from '@/shop/CheckoutModal';
+const SetNewPassword = lazy(() => import('@/SetNewPassword'));
+const CheckoutModal = lazy(() => import('@/shop/CheckoutModal'));
 import { DEFAULT_TITLE, DEFAULT_DESCRIPTION, productPath, productKey, setPageMeta, clip } from '@/shop/seo';
 import { type Product, type Category, type CartItem, money } from '@/lib/types';
 
@@ -30,6 +31,8 @@ const fallbackProducts: Product[] = [
 ];
 const fallbackCategories: Category[] = [{id:'all',name:'All',slug:'all',display_order:0},{id:'new',name:'New arrivals',slug:'new-arrivals',display_order:1},{id:'women',name:'Women',slug:'women',display_order:2},{id:'men',name:'Men',slug:'men',display_order:3},{id:'essentials',name:'Essentials',slug:'essentials',display_order:4},{id:'caps',name:'Caps',slug:'caps',display_order:5},{id:'souvenirs',name:'Souvenirs',slug:'souvenirs',display_order:6}];
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 type Variant = { size: string; color: string; price_override: number | null };
 
 const slugFromPath = () => {
@@ -38,12 +41,12 @@ const slugFromPath = () => {
 };
 
 function App() {
-  const [products, setProducts] = useState<Product[]>(fallbackProducts);
-  const [categories, setCategories] = useState<Category[]>(fallbackCategories);
+  const [products, setProducts] = useState<Product[]>(supabaseConfigured ? [] : fallbackProducts);
+  const [categories, setCategories] = useState<Category[]>(supabaseConfigured ? [{ id: 'all', name: 'All', slug: 'all', display_order: 0 }] : fallbackCategories);
   const [activeCategory, setActiveCategory] = useState('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('featured');
-  const [cart, setCart] = useState<CartItem[]>(() => { try { return JSON.parse(localStorage.getItem('rabbent-cart') || '[]'); } catch { return []; } });
+  const [cart, setCart] = useState<CartItem[]>(() => { try { const saved = JSON.parse(localStorage.getItem('rabbent-cart') || '[]') as CartItem[]; return supabaseConfigured ? saved.filter((i) => UUID.test(String(i.id))) : saved; } catch { return []; } });
   const [banner, setBanner] = useState('');
   const [variants, setVariants] = useState<Record<string, Variant[]>>({});
   const [wishlist, setWishlist] = useState<string[]>([]);
@@ -58,12 +61,13 @@ function App() {
   const [adminSession, setAdminSession] = useState<Session | null>(null);
   const [customerSession, setCustomerSession] = useState<Session | null>(null);
   const [showCustomerAuth, setShowCustomerAuth] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const [showCustomerOrders, setShowCustomerOrders] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setAdminSession(data.session); setCustomerSession(data.session ?? null); });
-    const { data: listener } = supabase.auth.onAuthStateChange((_e, session) => { setAdminSession(session); setCustomerSession(session); });
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => { setAdminSession(session); setCustomerSession(session); if (event === 'PASSWORD_RECOVERY') setRecovering(true); });
     return () => listener.subscription.unsubscribe();
   }, []);
 
@@ -73,7 +77,13 @@ function App() {
         supabase.from('products').select('*').order('featured', { ascending: false }),
         supabase.from('categories').select('*').order('display_order', { ascending: true }),
       ]);
-      if (productData && productData.length > 0) setProducts((productData as Product[]).filter((p) => p.is_active !== false));
+      if (productData && productData.length > 0) {
+        const live = (productData as Product[]).filter((p) => p.is_active !== false);
+        setProducts(live);
+        // Drop bag items that are no longer in the shop (old saved bags, removed or hidden products), so checkout never fails on them.
+        const ids = new Set(live.map((p) => p.id));
+        setCart((cur) => { const kept = cur.filter((i) => ids.has(i.id)); if (kept.length !== cur.length) setToast('Some items in your bag are no longer available and were removed.'); return kept; });
+      }
       if (categoryData && categoryData.length > 0) setCategories([{ id: 'all', name: 'All', slug: 'all', display_order: 0 }, ...(categoryData as Category[])]);
       setLoading(false);
     };
@@ -130,10 +140,9 @@ function App() {
   const focusSearch = () => { setMenuOpen(false); document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' }); window.setTimeout(() => searchRef.current?.focus(), 400); };
 
   if (showAdmin) {
-    if (!adminSession) return <AdminLogin onClose={() => setShowAdmin(false)} onSuccess={() => undefined} />;
-    return <AdminDashboard onExit={() => setShowAdmin(false)} />;
+    return <Suspense fallback={<p className="sf-state">Loading…</p>}>{!adminSession ? <AdminLogin onClose={() => setShowAdmin(false)} onSuccess={() => undefined} /> : <AdminDashboard onExit={() => setShowAdmin(false)} />}</Suspense>;
   }
-  if (showCustomerOrders && customerSession) return <CustomerOrders onClose={() => setShowCustomerOrders(false)} />;
+  if (showCustomerOrders && customerSession) return <Suspense fallback={<p className="sf-state">Loading…</p>}><CustomerOrders onClose={() => setShowCustomerOrders(false)} /></Suspense>;
 
   const customerName = (customerSession?.user?.user_metadata?.full_name as string) || customerSession?.user?.email || '';
   const navCats = categories.filter((c) => c.id !== 'all');
@@ -181,6 +190,7 @@ function App() {
               {whatsappReady && <a className="sf-btn sf-btn-ghost" href={whatsappLink('Hi Rabbent, I have a question.')} target="_blank" rel="noreferrer">Ask on WhatsApp</a>}
             </div>
           </div>
+          {!lead && <div className="sf-hero-card sf-skel" aria-hidden="true" />}
           {lead && (
             <button className="sf-hero-card" onClick={() => openProduct(lead)} aria-label={`View ${lead.name}`}>
               <img src={lead.image_url} alt={lead.name} width={800} height={1000} fetchPriority="high" />
@@ -196,11 +206,11 @@ function App() {
           <li><b>Delivery quoted up front</b><span>Know the total before you order</span></li>
         </ul>
 
-        {featured.length > 1 && (
+        {(loading || featured.length > 1) && (
           <section className="sf-section" aria-labelledby="featured-h">
             <div className="sf-section-head"><h2 id="featured-h" className="sf-h2">Featured</h2></div>
             <div className="sf-rail">
-              {featured.map((p, i) => <ProductCard key={p.id} product={p} priority={i < 2} saved={wishlist.includes(p.id)} onOpen={openProduct} onAdd={addToCart} onToggleSaved={toggleWishlist} />)}
+              {loading ? Array.from({ length: 4 }, (_, i) => <div key={i} className="sf-skel-card"><div className="sf-card-media sf-skel" /><div className="sf-skel-line" /><div className="sf-skel-line sf-skel-short" /></div>) : featured.map((p, i) => <ProductCard key={p.id} product={p} priority={i < 2} saved={wishlist.includes(p.id)} onOpen={openProduct} onAdd={addToCart} onToggleSaved={toggleWishlist} />)}
             </div>
           </section>
         )}
@@ -215,7 +225,7 @@ function App() {
           <div className="sf-pills" role="tablist" aria-label="Filter by category">
             {categories.map((c) => <button key={c.id} role="tab" aria-selected={activeCategory === c.id} className={activeCategory === c.id ? 'is-on' : ''} onClick={() => setActiveCategory(c.id)}>{c.name}</button>)}
           </div>
-          {loading ? <p className="sf-state">Loading products…</p> : shown.length === 0 ? (
+          {loading ? <div className="sf-grid" aria-busy="true" aria-label="Loading products">{Array.from({ length: 8 }, (_, i) => <div key={i} className="sf-skel-card"><div className="sf-card-media sf-skel" /><div className="sf-skel-line" /><div className="sf-skel-line sf-skel-short" /></div>)}</div> : shown.length === 0 ? (
             <div className="sf-state"><p>No products match that.</p><button className="sf-btn sf-btn-ghost" onClick={() => { setQuery(''); setActiveCategory('all'); }}>Clear filters</button></div>
           ) : (
             <div className="sf-grid">{shown.map((p) => <ProductCard key={p.id} product={p} saved={wishlist.includes(p.id)} onOpen={openProduct} onAdd={addToCart} onToggleSaved={toggleWishlist} />)}</div>
@@ -237,7 +247,7 @@ function App() {
 
       {selected && <ProductModal key={selected.id} product={selected} variants={variants[selected.id] || []} categoryName={catName(selected)} onClose={closeProduct} onAdd={addToCart} />}
       {cartOpen && <CartDrawer cart={cart} subtotal={subtotal} onClose={() => setCartOpen(false)} onChange={changeQuantity} onCheckout={() => { setCartOpen(false); setCheckoutOpen(true); }} />}
-      {checkoutOpen && <CheckoutModal cart={cart} onClose={() => setCheckoutOpen(false)} onPlaced={(info) => { setCart([]); setCheckoutOpen(false); setOrderPlaced(info); }} customerSession={customerSession} customerName={customerName} />}
+      {checkoutOpen && <Suspense fallback={null}><CheckoutModal cart={cart} onClose={() => setCheckoutOpen(false)} onPlaced={(info) => { setCart([]); setCheckoutOpen(false); setOrderPlaced(info); }} customerSession={customerSession} customerName={customerName} /></Suspense>}
       {orderPlaced && (
         <div className="sf-overlay sf-overlay-center"><div className="sf-done" role="dialog" aria-modal="true" aria-label="Order placed">
           <span className="sf-done-icon"><Check size={26} /></span>
@@ -249,7 +259,8 @@ function App() {
       )}
       {whatsappReady && !selected && !cartOpen && !checkoutOpen && <a className="sf-fab" href={whatsappLink('Hi Rabbent, I have a question.')} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><MessageCircle size={24} /></a>}
       {toast && <div className="sf-toast" role="status">{toast}</div>}
-      {showCustomerAuth && <CustomerAuth onClose={() => setShowCustomerAuth(false)} onSuccess={() => setShowCustomerAuth(false)} />}
+      {recovering && <Suspense fallback={null}><SetNewPassword onDone={() => { setRecovering(false); window.history.replaceState({}, '', '/'); }} /></Suspense>}
+      {showCustomerAuth && <Suspense fallback={null}><CustomerAuth onClose={() => setShowCustomerAuth(false)} onSuccess={() => setShowCustomerAuth(false)} /></Suspense>}
     </div>
   );
 }

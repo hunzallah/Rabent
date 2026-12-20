@@ -8,7 +8,10 @@ export function siteOrigin(req) {
   if (fixed) return fixed;
   const host = req.headers['x-forwarded-host'] || req.headers.host || '';
   const proto = req.headers['x-forwarded-proto'] || (host.startsWith('localhost') ? 'http' : 'https');
-  return `${String(proto).split(',')[0]}://${String(host).split(',')[0]}`;
+  const h = String(host).split(',')[0].trim();
+  // Only accept a plain host name, so a forged Host header cannot inject markup into canonical links or the sitemap.
+  if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(h)) return '';
+  return `${String(proto).split(',')[0] === 'http' ? 'http' : 'https'}://${h}`;
 }
 
 export async function query(path) {
@@ -50,3 +53,6 @@ export async function shopShell(origin) {
   cached = { at: Date.now(), html };
   return html;
 }
+
+// Only plain web addresses are allowed for images, so a stray javascript: or data: value never reaches the page.
+export const safeUrl = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '');

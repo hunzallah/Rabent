@@ -3,7 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#14181C" />
     <title>Rabbent | Caps, apparel and PAF models with cash on delivery</title>
     <meta name="description" content="Shop Rabbent for caps, apparel, souvenirs and PAF aircraft models. Pay cash on delivery or by Easypaisa. Delivered across Pakistan from Sargodha." />
@@ -22,15 +26,20 @@
     {
       "@context": "https://schema.org",
       "@graph": [
-        { "@type": "Organization", "@id": "__SITE__/#org", "name": "Rabbent", "url": "__SITE__/", "logo": "__SITE__/favicon.svg" },
-        { "@type": "WebSite", "@id": "__SITE__/#site", "name": "Rabbent", "url": "__SITE__/", "inLanguage": "en-PK", "publisher": { "@id": "__SITE__/#org" } }
+        { "@type": "Organization", "@id": "__SITE__/#org", "name": "Rabbent", "url": "__SITE__/", "logo": { "@type": "ImageObject", "url": "__SITE__/logo.png", "width": 512, "height": 512 }, "image": "__SITE__/logo.png" },
+        { "@type": "WebSite", "@id": "__SITE__/#site", "name": "Rabbent", "alternateName": "Rabent", "url": "__SITE__/", "inLanguage": "en-PK", "publisher": { "@id": "__SITE__/#org" } }
       ]
     }
     </script>
+    <style>
+      html, body { background: #EDF0F2; margin: 0; }
+      /* Words for search engines and slow connections. They sit out of sight so the page does not jump when the shop loads. */
+      .boot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    </style>
   </head>
   <body>
     <div id="root">
-      <main style="font-family: Arial, sans-serif; max-width: 640px; margin: 48px auto; padding: 0 20px;">
+      <main class="boot">
         <h1>Rabbent</h1>
         <p>Caps, apparel, souvenirs and PAF aircraft models. Pay cash on delivery or by Easypaisa. Delivered across Pakistan from Sargodha.</p>
       </main>

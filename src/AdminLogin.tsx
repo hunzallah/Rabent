@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { ArrowRight, ArrowLeft, Lock, Mail, ShieldCheck, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { sendResetEmail } from '@/lib/resetEmail';
 
 export default function AdminLogin({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,6 +75,13 @@ export default function AdminLogin({ onClose, onSuccess }: { onClose: () => void
                 autoComplete="current-password"
               />
             </label>
+            {info && <p className="admin-login-hint">{info}</p>}
+            <p className="admin-login-switch"><button type="button" onClick={async () => {
+              setError(''); setInfo('');
+              if (!email) { setError('Type your email above first, then tap Forgot password.'); return; }
+              const msg = await sendResetEmail(email);
+              if (msg) setError(msg); else setInfo('If that email has an account, we sent a link to reset your password. Check your inbox and spam.');
+            }}>Forgot password?</button></p>
             {error && <p className="form-error">{error}</p>}
             <button className="button button-dark full-button" disabled={submitting}>
               {submitting ? 'Please wait...' : 'Sign in'} <ArrowRight size={16} />

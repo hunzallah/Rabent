@@ -249,3 +249,11 @@ html.sf-locked, html.sf-locked body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .sf-app *, .sf-app *::before, .sf-app *::after { animation: none !important; transition: none !important; }
 }
+
+/* Loading placeholders: they take the same space as the real content, so nothing jumps when products arrive. */
+.sf-skel { background: linear-gradient(100deg, #dfe4e8 40%, #eef1f3 50%, #dfe4e8 60%); background-size: 200% 100%; animation: sf-shimmer 1.4s linear infinite; }
+@keyframes sf-shimmer { to { background-position: -200% 0; } }
+.sf-skel-card { display: block; }
+.sf-skel-line { height: 14px; border-radius: 7px; background: #dfe4e8; margin-top: 12px; }
+.sf-skel-short { width: 40%; }
+.sf-featured-slot { min-height: 1px; }
